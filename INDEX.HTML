@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chronos — AI Event Scheduler</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0A0C10;
+    --surface: #111318;
+    --surface2: #181B22;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --accent: #7C6EF8;
+    --accent2: #A594FF;
+    --gold: #F0B24A;
+    --teal: #36D4A8;
+    --text: #F0EEF8;
+    --muted: #8B8A99;
+    --card-glow: 0 0 40px rgba(124, 110, 248, 0.08);
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+
+  /* ── NOISE OVERLAY ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 1000;
+    opacity: 0.4;
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 1.25rem 3rem;
+    background: rgba(10, 12, 16, 0.8);
+    backdrop-filter: blur(20px);
+    border-bottom: 0.5px solid var(--border);
+  }
+
+  .logo {
+    display: flex; align-items: center; gap: 10px;
+    font-family: 'Playfair Display', serif;
+    font-size: 1.4rem; font-weight: 700;
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .logo-icon {
+    width: 34px; height: 34px;
+    background: linear-gradient(135deg, var(--accent), var(--teal));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+  }
+
+  .nav-links { display: flex; gap: 2rem; list-style: none; }
+  .nav-links a {
+    color: var(--muted); text-decoration: none;
+    font-size: 0.9rem; font-weight: 400;
+    transition: color 0.2s;
+  }
+  .nav-links a:hover { color: var(--text); }
+
+  .nav-cta {
+    background: var(--accent);
+    color: #fff;
+    border: none; border-radius: 8px;
+    padding: 0.55rem 1.25rem;
+    font-size: 0.9rem; font-weight: 500;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.15s;
+    font-family: 'DM Sans', sans-serif;
+  }
+  .nav-cta:hover { background: var(--accent2); transform: translateY(-1px); }
+
+  /* ── HERO ── */
+  .hero {
+    min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center;
+    padding: 8rem 2rem 5rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hero-glow {
+    position: absolute;
+    width: 700px; height: 700px;
+    background: radial-gradient(circle, rgba(124,110,248,0.15) 0%, transparent 65%);
+    top: 50%; left: 50%;
+    transform: translate(-50%, -60%);
+    pointer-events: none;
+  }
+
+  .hero-glow2 {
+    position: absolute;
+    width: 400px; height: 400px;
+    background: radial-gradient(circle, rgba(54,212,168,0.1) 0%, transparent 65%);
+    bottom: 10%; right: 10%;
+    pointer-events: none;
+  }
+
+  .hero-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(124,110,248,0.12);
+    border: 0.5px solid rgba(124,110,248,0.35);
+    border-radius: 100px;
+    padding: 0.35rem 1rem;
+    font-size: 0.8rem; color: var(--accent2);
+    margin-bottom: 2rem;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  .badge-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--teal);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  .hero h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(3rem, 7vw, 5.5rem);
+    font-weight: 700;
+    line-height: 1.1;
+    margin-bottom: 1.5rem;
+    animation: fadeUp 0.6s ease 0.1s both;
+  }
+
+  .hero h1 em {
+    font-style: italic;
+    background: linear-gradient(90deg, var(--accent), var(--teal));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .hero-sub {
+    font-size: 1.15rem;
+    color: var(--muted);
+    max-width: 560px;
+    margin: 0 auto 2.5rem;
+    font-weight: 300;
+    animation: fadeUp 0.6s ease 0.2s both;
+  }
+
+  .hero-actions {
+    display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;
+    animation: fadeUp 0.6s ease 0.3s both;
+    margin-bottom: 4rem;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    border: none; border-radius: 10px;
+    padding: 0.85rem 2rem;
+    font-size: 1rem; font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: 'DM Sans', sans-serif;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .btn-primary:hover { background: var(--accent2); transform: translateY(-2px); }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--text);
+    border: 0.5px solid var(--border2);
+    border-radius: 10px;
+    padding: 0.85rem 2rem;
+    font-size: 1rem; font-weight: 400;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: 'DM Sans', sans-serif;
+  }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent2); }
+
+  /* ── SCHEDULER DEMO ── */
+  .scheduler-demo {
+    width: 100%;
+    max-width: 860px;
+    margin: 0 auto;
+    background: var(--surface);
+    border: 0.5px solid var(--border2);
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: var(--card-glow), 0 40px 80px rgba(0,0,0,0.4);
+    animation: fadeUp 0.6s ease 0.4s both;
+  }
+
+  .demo-header {
+    background: var(--surface2);
+    padding: 1rem 1.5rem;
+    display: flex; align-items: center; gap: 10px;
+    border-bottom: 0.5px solid var(--border);
+  }
+
+  .demo-dots { display: flex; gap: 6px; }
+  .demo-dots span {
+    width: 12px; height: 12px; border-radius: 50%;
+  }
+  .demo-dots span:nth-child(1) { background: #FF5F57; }
+  .demo-dots span:nth-child(2) { background: #FFBD2E; }
+  .demo-dots span:nth-child(3) { background: #28CA41; }
+
+  .demo-title {
+    font-size: 0.85rem; color: var(--muted); margin-left: auto; margin-right: auto;
+    font-weight: 400;
+  }
+
+  .demo-body {
+    display: grid; grid-template-columns: 1fr 300px;
+    height: 420px;
+  }
+
+  .demo-calendar { padding: 1.5rem; border-right: 0.5px solid var(--border); }
+
+  .cal-month-nav {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 1rem;
+  }
+
+  .cal-month-nav h3 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1rem; font-weight: 600;
+  }
+
+  .cal-nav-btn {
+    background: none; border: 0.5px solid var(--border);
+    border-radius: 6px; color: var(--muted);
+    width: 28px; height: 28px;
+    cursor: pointer; font-size: 0.8rem;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+  }
+  .cal-nav-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .cal-weekdays {
+    display: grid; grid-template-columns: repeat(7, 1fr);
+    text-align: center; margin-bottom: 0.5rem;
+  }
+  .cal-weekdays span { font-size: 0.7rem; color: var(--muted); padding: 4px 0; }
+
+  .cal-days {
+    display: grid; grid-template-columns: repeat(7, 1fr);
+    gap: 2px;
+  }
+
+  .cal-day {
+    aspect-ratio: 1;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.8rem; border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+    color: var(--muted);
+  }
+  .cal-day:hover { background: var(--surface2); color: var(--text); }
+  .cal-day.active-day { background: var(--accent); color: #fff; }
+  .cal-day.has-event::after {
+    content: '';
+    position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%);
+    width: 4px; height: 4px; border-radius: 50%;
+    background: var(--teal);
+  }
+  .cal-day.today { color: var(--text); font-weight: 600; }
+  .cal-day.inactive { color: rgba(255,255,255,0.15); }
+
+  .demo-ai-panel { padding: 1.25rem; display: flex; flex-direction: column; }
+  .ai-panel-title {
+    font-size: 0.75rem; text-transform: uppercase;
+    letter-spacing: 0.1em; color: var(--muted);
+    margin-bottom: 1rem;
+  }
+
+  .ai-suggestion {
+    background: rgba(124,110,248,0.1);
+    border: 0.5px solid rgba(124,110,248,0.25);
+    border-radius: 10px;
+    padding: 0.85rem;
+    margin-bottom: 0.75rem;
+    font-size: 0.82rem;
+  }
+
+  .ai-suggestion-tag {
+    font-size: 0.65rem; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--accent2);
+    margin-bottom: 4px;
+  }
+
+  .ai-suggestion p { color: var(--text); line-height: 1.4; }
+
+  .event-pill {
+    display: flex; align-items: center; gap: 8px;
+    padding: 0.6rem 0.85rem;
+    border-radius: 8px;
+    margin-bottom: 0.5rem;
+    font-size: 0.8rem;
+  }
+  .event-pill .ep-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .event-pill .ep-info { flex: 1; }
+  .event-pill .ep-title { font-weight: 500; color: var(--text); }
+  .event-pill .ep-time { font-size: 0.7rem; color: var(--muted); }
+  .ep-blue { background: rgba(55,138,221,0.12); }
+  .ep-blue .ep-dot { background: #378ADD; }
+  .ep-gold { background: rgba(240,178,74,0.12); }
+  .ep-gold .ep-dot { background: var(--gold); }
+  .ep-teal { background: rgba(54,212,168,0.12); }
+  .ep-teal .ep-dot { background: var(--teal); }
+
+  .ai-input-row {
+    margin-top: auto;
+    display: flex; gap: 6px;
+  }
+  .ai-input {
+    flex: 1; background: var(--surface2);
+    border: 0.5px solid var(--border2);
+    border-radius: 8px;
+    padding: 0.55rem 0.75rem;
+    font-size: 0.8rem; color: var(--text);
+    outline: none; font-family: 'DM Sans', sans-serif;
+    transition: border-color 0.2s;
+  }
+  .ai-input:focus { border-color: var(--accent); }
+  .ai-input::placeholder { color: var(--muted); }
+
+  .ai-send {
+    background: var(--accent); border: none;
+    border-radius: 8px; width: 34px; height: 34px;
+    cursor: pointer; color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.85rem; transition: background 0.2s;
+  }
+  .ai-send:hover { background: var(--accent2); }
+
+  /* ── FEATURES ── */
+  section { padding: 6rem 2rem; }
+
+  .section-label {
+    text-align: center;
+    font-size: 0.75rem; font-weight: 600;
+    letter-spacing: 0.15em; text-transform: uppercase;
+    color: var(--accent2);
+    margin-bottom: 1rem;
+  }
+
+  .section-title {
+    text-align: center;
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(2rem, 4vw, 3rem);
+    font-weight: 700; line-height: 1.2;
+    margin-bottom: 1rem;
+  }
+
+  .section-sub {
+    text-align: center;
+    color: var(--muted); font-size: 1rem;
+    max-width: 500px; margin: 0 auto 4rem;
+    font-weight: 300;
+  }
+
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1.5rem;
+    max-width: 1100px; margin: 0 auto;
+  }
+
+  .feature-card {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: 16px;
+    padding: 2rem;
+    transition: all 0.3s;
+    position: relative; overflow: hidden;
+  }
+  .feature-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .feature-card:hover { border-color: rgba(124,110,248,0.3); transform: translateY(-4px); box-shadow: var(--card-glow); }
+  .feature-card:hover::before { opacity: 1; }
+
+  .feature-icon {
+    width: 48px; height: 48px;
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.4rem; margin-bottom: 1.25rem;
+  }
+  .fi-purple { background: rgba(124,110,248,0.15); }
+  .fi-teal { background: rgba(54,212,168,0.15); }
+  .fi-gold { background: rgba(240,178,74,0.15); }
+
+  .feature-card h3 {
+    font-size: 1.05rem; font-weight: 600; margin-bottom: 0.6rem;
+  }
+  .feature-card p { font-size: 0.9rem; color: var(--muted); line-height: 1.6; }
+
+  /* ── AI CHAT SECTION ── */
+  .ai-section {
+    background: var(--surface);
+    border-top: 0.5px solid var(--border);
+    border-bottom: 0.5px solid var(--border);
+  }
+
+  .ai-section-inner {
+    max-width: 1100px; margin: 0 auto;
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 4rem; align-items: center;
+  }
+
+  .ai-chat-ui {
+    background: var(--bg);
+    border: 0.5px solid var(--border2);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: var(--card-glow);
+  }
+
+  .chat-header {
+    background: var(--surface2);
+    padding: 1rem 1.25rem;
+    display: flex; align-items: center; gap: 10px;
+    border-bottom: 0.5px solid var(--border);
+    font-size: 0.85rem;
+  }
+
+  .chat-avatar {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--teal));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.75rem; font-weight: 600;
+  }
+
+  .chat-messages { padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem; }
+
+  .chat-msg {
+    display: flex; gap: 10px; align-items: flex-start;
+    animation: fadeUp 0.4s ease both;
+  }
+
+  .msg-avatar {
+    width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.7rem; font-weight: 600;
+  }
+
+  .user-avatar { background: rgba(124,110,248,0.2); color: var(--accent2); }
+  .ai-avatar { background: linear-gradient(135deg, var(--accent), var(--teal)); color: #fff; }
+
+  .msg-bubble {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: 0 10px 10px 10px;
+    padding: 0.65rem 0.9rem;
+    font-size: 0.85rem; line-height: 1.5;
+    max-width: 85%;
+  }
+
+  .user-bubble {
+    background: rgba(124,110,248,0.12);
+    border-color: rgba(124,110,248,0.2);
+    border-radius: 10px 0 10px 10px;
+    margin-left: auto;
+  }
+
+  .chat-msg.user { flex-direction: row-reverse; }
+  .chat-msg.user .msg-bubble { border-radius: 10px 0 10px 10px; }
+
+  .msg-suggestion {
+    display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px;
+  }
+
+  .sugg-chip {
+    background: rgba(124,110,248,0.1);
+    border: 0.5px solid rgba(124,110,248,0.25);
+    border-radius: 100px;
+    padding: 3px 10px; font-size: 0.75rem;
+    color: var(--accent2); cursor: pointer;
+    transition: all 0.15s;
+  }
+  .sugg-chip:hover { background: rgba(124,110,248,0.2); }
+
+  /* ── HOW IT WORKS ── */
+  .how-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 2rem; max-width: 900px; margin: 0 auto;
+    position: relative;
+  }
+
+  .how-grid::before {
+    content: '';
+    position: absolute; top: 24px; left: calc(16.6% + 24px); right: calc(16.6% + 24px);
+    height: 1px;
+    background: linear-gradient(90deg, var(--accent), var(--teal));
+    opacity: 0.3;
+  }
+
+  .how-step { text-align: center; position: relative; }
+
+  .how-num {
+    width: 48px; height: 48px; border-radius: 50%;
+    background: var(--surface);
+    border: 0.5px solid var(--border2);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem; font-weight: 700;
+    color: var(--accent2);
+    margin: 0 auto 1.25rem;
+  }
+
+  .how-step h3 { font-size: 1rem; font-weight: 600; margin-bottom: 0.5rem; }
+  .how-step p { font-size: 0.875rem; color: var(--muted); line-height: 1.6; }
+
+  /* ── STATS ── */
+  .stats-row {
+    display: flex; justify-content: center; gap: 4rem; flex-wrap: wrap;
+    padding: 4rem 2rem;
+    border-top: 0.5px solid var(--border);
+    border-bottom: 0.5px solid var(--border);
+    background: var(--surface);
+  }
+
+  .stat { text-align: center; }
+  .stat-num {
+    font-family: 'Playfair Display', serif;
+    font-size: 2.5rem; font-weight: 700;
+    background: linear-gradient(90deg, var(--accent), var(--teal));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .stat-label { font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
+
+  /* ── PRICING ── */
+  .pricing-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1.5rem; max-width: 900px; margin: 0 auto;
+  }
+
+  .price-card {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: 20px;
+    padding: 2rem;
+    transition: all 0.3s;
+  }
+  .price-card:hover { transform: translateY(-4px); }
+  .price-card.featured {
+    border-color: rgba(124,110,248,0.5);
+    background: linear-gradient(160deg, rgba(124,110,248,0.08), var(--surface));
+  }
+
+  .price-plan { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 0.75rem; }
+  .price-amount { font-family: 'Playfair Display', serif; font-size: 2.5rem; font-weight: 700; margin-bottom: 0.25rem; }
+  .price-period { font-size: 0.85rem; color: var(--muted); margin-bottom: 1.5rem; }
+
+  .price-features { list-style: none; margin-bottom: 2rem; }
+  .price-features li {
+    display: flex; align-items: center; gap: 8px;
+    padding: 0.5rem 0;
+    font-size: 0.875rem; color: var(--muted);
+    border-bottom: 0.5px solid var(--border);
+  }
+  .price-features li:last-child { border-bottom: none; }
+  .check { color: var(--teal); font-size: 0.75rem; }
+
+  .btn-plan {
+    width: 100%; padding: 0.75rem;
+    border-radius: 10px; font-size: 0.9rem;
+    font-weight: 500; cursor: pointer;
+    transition: all 0.2s;
+    font-family: 'DM Sans', sans-serif;
+  }
+  .btn-plan-ghost {
+    background: transparent;
+    color: var(--text);
+    border: 0.5px solid var(--border2);
+  }
+  .btn-plan-ghost:hover { border-color: var(--accent); color: var(--accent2); }
+  .btn-plan-primary {
+    background: var(--accent); color: #fff; border: none;
+  }
+  .btn-plan-primary:hover { background: var(--accent2); }
+
+  /* ── CTA ── */
+  .cta-section {
+    text-align: center; padding: 7rem 2rem;
+    position: relative; overflow: hidden;
+  }
+  .cta-glow {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse 60% 50% at 50% 50%, rgba(124,110,248,0.12), transparent);
+    pointer-events: none;
+  }
+  .cta-section h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-weight: 700; margin-bottom: 1rem;
+    position: relative;
+  }
+  .cta-section p { color: var(--muted); margin-bottom: 2.5rem; font-size: 1rem; position: relative; }
+
+  /* ── FOOTER ── */
+  footer {
+    background: var(--surface);
+    border-top: 0.5px solid var(--border);
+    padding: 3rem 3rem 2rem;
+    display: grid;
+    grid-template-columns: 1.5fr repeat(3, 1fr);
+    gap: 3rem;
+  }
+
+  .footer-brand p { font-size: 0.875rem; color: var(--muted); margin-top: 0.75rem; max-width: 220px; line-height: 1.6; }
+
+  .footer-col h4 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 1rem; }
+  .footer-col ul { list-style: none; }
+  .footer-col li { margin-bottom: 0.6rem; }
+  .footer-col a { font-size: 0.875rem; color: var(--muted); text-decoration: none; transition: color 0.2s; }
+  .footer-col a:hover { color: var(--text); }
+
+  .footer-bottom {
+    text-align: center; padding: 1.5rem;
+    font-size: 0.8rem; color: var(--muted);
+    border-top: 0.5px solid var(--border);
+    background: var(--surface);
+  }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .animate-in { animation: fadeUp 0.5s ease both; }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 768px) {
+    nav { padding: 1rem 1.5rem; }
+    .nav-links { display: none; }
+    .demo-body { grid-template-columns: 1fr; }
+    .demo-ai-panel { display: none; }
+    .ai-section-inner { grid-template-columns: 1fr; }
+    .how-grid { grid-template-columns: 1fr; }
+    .how-grid::before { display: none; }
+    footer { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <a class="logo" href="#">
+    <div class="logo-icon">◈</div>
+    Chronos
+  </a>
+  <ul class="nav-links">
+    <li><a href="#features">Features</a></li>
+    <li><a href="#how">How it works</a></li>
+    <li><a href="#pricing">Pricing</a></li>
+    <li><a href="#about">About</a></li>
+  </ul>
+  <button class="nav-cta" onclick="document.getElementById('cta').scrollIntoView({behavior:'smooth'})">Get started free</button>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-glow"></div>
+  <div class="hero-glow2"></div>
+
+  <div class="hero-badge">
+    <div class="badge-dot"></div>
+    AI-powered scheduling assistant
+  </div>
+
+  <h1>Schedule smarter,<br>not <em>harder</em></h1>
+
+  <p class="hero-sub">Chronos uses AI to understand your schedule, resolve conflicts, and book events that actually fit your life — all in a natural conversation.</p>
+
+  <div class="hero-actions">
+    <button class="btn-primary" onclick="document.getElementById('cta').scrollIntoView({behavior:'smooth'})">
+      ✦ Start scheduling free
+    </button>
+    <button class="btn-ghost" onclick="document.getElementById('features').scrollIntoView({behavior:'smooth'})">
+      See how it works
+    </button>
+  </div>
+
+  <!-- Live demo mockup -->
+  <div class="scheduler-demo">
+    <div class="demo-header">
+      <div class="demo-dots">
+        <span></span><span></span><span></span>
+      </div>
+      <span class="demo-title">Chronos — Your AI Scheduler</span>
+    </div>
+    <div class="demo-body">
+      <!-- Calendar -->
+      <div class="demo-calendar">
+        <div class="cal-month-nav">
+          <button class="cal-nav-btn" id="prevMonth">‹</button>
+          <h3 id="calTitle">June 2026</h3>
+          <button class="cal-nav-btn" id="nextMonth">›</button>
+        </div>
+        <div class="cal-weekdays">
+          <span>Su</span><span>Mo</span><span>Tu</span><span>We</span>
+          <span>Th</span><span>Fr</span><span>Sa</span>
+        </div>
+        <div class="cal-days" id="calDays"></div>
+      </div>
+
+      <!-- AI Panel -->
+      <div class="demo-ai-panel">
+        <div class="ai-panel-title">✦ AI Suggestions</div>
+
+        <div class="ai-suggestion">
+          <div class="ai-suggestion-tag">Conflict detected</div>
+          <p>You have a team standup at 10am on the 12th — shall I move the client call to 2pm?</p>
+        </div>
+
+        <div class="event-pill ep-blue">
+          <div class="ep-dot"></div>
+          <div class="ep-info">
+            <div class="ep-title">Team standup</div>
+            <div class="ep-time">Fri Jun 12 · 10:00 AM</div>
+          </div>
+        </div>
+        <div class="event-pill ep-gold">
+          <div class="ep-dot"></div>
+          <div class="ep-info">
+            <div class="ep-title">Client presentation</div>
+            <div class="ep-time">Mon Jun 15 · 3:00 PM</div>
+          </div>
+        </div>
+        <div class="event-pill ep-teal">
+          <div class="ep-dot"></div>
+          <div class="ep-info">
+            <div class="ep-title">Focus time block</div>
+            <div class="ep-time">Wed Jun 17 · 9:00 AM</div>
+          </div>
+        </div>
+
+        <div class="ai-input-row">
+          <input class="ai-input" type="text" placeholder="Add an event or ask AI…" id="aiInput" onkeydown="if(event.key==='Enter') handleAiMsg()">
+          <button class="ai-send" onclick="handleAiMsg()">↑</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- STATS -->
+<div class="stats-row">
+  <div class="stat">
+    <div class="stat-num">2.4M+</div>
+    <div class="stat-label">Events scheduled</div>
+  </div>
+  <div class="stat">
+    <div class="stat-num">98%</div>
+    <div class="stat-label">Conflict resolution rate</div>
+  </div>
+  <div class="stat">
+    <div class="stat-num">3.2hrs</div>
+    <div class="stat-label">Saved per week, per user</div>
+  </div>
+  <div class="stat">
+    <div class="stat-num">50K+</div>
+    <div class="stat-label">Happy schedulers</div>
+  </div>
+</div>
+
+<!-- FEATURES -->
+<section id="features">
+  <div class="section-label">Features</div>
+  <h2 class="section-title">Everything you need<br>to own your time</h2>
+  <p class="section-sub">Powered by AI, designed for humans — scheduling that adapts to you.</p>
+
+  <div class="features-grid">
+    <div class="feature-card">
+      <div class="feature-icon fi-purple">🧠</div>
+      <h3>Natural language input</h3>
+      <p>Just type "schedule a meeting with Sarah next Tuesday around 3pm" and Chronos handles the rest — no forms, no friction.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon fi-teal">⚡</div>
+      <h3>Smart conflict resolution</h3>
+      <p>AI detects overlaps before they happen and suggests alternatives that work for everyone on the invite list.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon fi-gold">🔗</div>
+      <h3>Calendar integrations</h3>
+      <p>Connects with Google Calendar, Outlook, Apple Calendar, and 30+ tools. One source of truth for your entire schedule.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon fi-purple">🎯</div>
+      <h3>Focus time protection</h3>
+      <p>Chronos learns your work rhythms and automatically blocks deep work time, keeping interruptions at bay.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon fi-teal">📊</div>
+      <h3>Time analytics</h3>
+      <p>See where your hours actually go with beautiful breakdowns by category, project, and week — then optimize.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon fi-gold">🌍</div>
+      <h3>Timezone intelligence</h3>
+      <p>Working across continents? Chronos automatically handles timezone math so nobody shows up at 3am.</p>
+    </div>
+  </div>
+</section>
+
+<!-- AI CHAT SECTION -->
+<section class="ai-section" id="how">
+  <div class="ai-section-inner">
+    <div>
+      <div class="section-label" style="text-align:left">AI Assistant</div>
+      <h2 class="section-title" style="text-align:left;font-size:2.2rem">Talk to your<br>calendar naturally</h2>
+      <p style="color:var(--muted); font-size:0.95rem; line-height:1.8; margin-bottom:2rem; font-weight:300">
+        Chronos understands context. Ask it to reschedule, find gaps, invite people, or block time — all in plain language. No more clicking through clunky interfaces.
+      </p>
+      <div style="display:flex; flex-direction:column; gap:0.75rem;">
+        <div style="display:flex; gap:10px; align-items:center; font-size:0.9rem;">
+          <span style="color:var(--teal)">✓</span>
+          <span style="color:var(--muted)">Understands pronouns, dates, and vague requests</span>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center; font-size:0.9rem;">
+          <span style="color:var(--teal)">✓</span>
+          <span style="color:var(--muted)">Proposes multiple options when conflicts arise</span>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center; font-size:0.9rem;">
+          <span style="color:var(--teal)">✓</span>
+          <span style="color:var(--muted)">Learns your preferences over time</span>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center; font-size:0.9rem;">
+          <span style="color:var(--teal)">✓</span>
+          <span style="color:var(--muted)">Sends invites and confirmations automatically</span>
+        </div>
+      </div>
+    </div>
+    <div class="ai-chat-ui">
+      <div class="chat-header">
+        <div class="chat-avatar">✦</div>
+        <span style="font-weight:500">Chronos AI</span>
+        <span style="margin-left:auto; font-size:0.75rem; color:var(--teal)">● Online</span>
+      </div>
+      <div class="chat-messages" id="chatMessages">
+        <div class="chat-msg">
+          <div class="msg-avatar ai-avatar">AI</div>
+          <div class="msg-bubble">
+            Hi! I'm Chronos. What would you like to schedule today?
+            <div class="msg-suggestion">
+              <span class="sugg-chip" onclick="sendDemo('Schedule a team meeting')">Team meeting</span>
+              <span class="sugg-chip" onclick="sendDemo('Block focus time')">Focus time</span>
+              <span class="sugg-chip" onclick="sendDemo('Find free slots this week')">Free slots</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section style="padding: 6rem 2rem;">
+  <div class="section-label">Process</div>
+  <h2 class="section-title">Three steps to a<br>stress-free calendar</h2>
+  <p class="section-sub">From chaotic calendar to zen schedule in minutes.</p>
+
+  <div class="how-grid">
+    <div class="how-step">
+      <div class="how-num">1</div>
+      <h3>Connect your calendars</h3>
+      <p>Link Google, Outlook, or any calendar. Chronos reads your existing events and learns your schedule patterns.</p>
+    </div>
+    <div class="how-step">
+      <div class="how-num">2</div>
+      <h3>Tell AI what you need</h3>
+      <p>Type naturally or use the voice input. "Schedule a 1:1 with Alex every Monday at 9am" is all it takes.</p>
+    </div>
+    <div class="how-step">
+      <div class="how-num">3</div>
+      <h3>Confirm and done</h3>
+      <p>Review AI suggestions, approve with one click, and invites go out automatically. Your schedule, sorted.</p>
+    </div>
+  </div>
+</section>
+
+<!-- PRICING -->
+<section id="pricing" style="padding: 6rem 2rem; background: var(--surface); border-top: 0.5px solid var(--border);">
+  <div class="section-label">Pricing</div>
+  <h2 class="section-title">Simple, honest pricing</h2>
+  <p class="section-sub">No hidden fees. Cancel any time.</p>
+
+  <div class="pricing-grid">
+    <div class="price-card">
+      <div class="price-plan">Free</div>
+      <div class="price-amount">$0</div>
+      <div class="price-period">forever</div>
+      <ul class="price-features">
+        <li><span class="check">✓</span> 1 calendar connection</li>
+        <li><span class="check">✓</span> 50 AI-assisted events/mo</li>
+        <li><span class="check">✓</span> Basic conflict detection</li>
+        <li><span class="check">✓</span> Mobile app</li>
+      </ul>
+      <button class="btn-plan btn-plan-ghost">Start free</button>
+    </div>
+    <div class="price-card featured">
+      <div style="display:inline-block; background: rgba(124,110,248,0.15); border: 0.5px solid rgba(124,110,248,0.35); border-radius:100px; padding: 3px 10px; font-size:0.7rem; color:var(--accent2); margin-bottom:0.75rem;">Most popular</div>
+      <div class="price-plan">Pro</div>
+      <div class="price-amount">$12</div>
+      <div class="price-period">per month</div>
+      <ul class="price-features">
+        <li><span class="check">✓</span> Unlimited calendars</li>
+        <li><span class="check">✓</span> Unlimited AI events</li>
+        <li><span class="check">✓</span> Smart focus blocks</li>
+        <li><span class="check">✓</span> Team scheduling (5 seats)</li>
+        <li><span class="check">✓</span> Time analytics</li>
+      </ul>
+      <button class="btn-plan btn-plan-primary">Start 14-day trial</button>
+    </div>
+    <div class="price-card">
+      <div class="price-plan">Team</div>
+      <div class="price-amount">$29</div>
+      <div class="price-period">per month</div>
+      <ul class="price-features">
+        <li><span class="check">✓</span> Everything in Pro</li>
+        <li><span class="check">✓</span> Unlimited seats</li>
+        <li><span class="check">✓</span> Admin dashboard</li>
+        <li><span class="check">✓</span> Priority support</li>
+        <li><span class="check">✓</span> SSO & advanced security</li>
+      </ul>
+      <button class="btn-plan btn-plan-ghost">Contact sales</button>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="cta-section" id="cta">
+  <div class="cta-glow"></div>
+  <h2>Ready to reclaim<br>your <em style="font-style:italic; background:linear-gradient(90deg,var(--accent),var(--teal)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;">time?</em></h2>
+  <p>Join 50,000 professionals who've made their calendars work for them.</p>
+  <div style="display:flex; gap:1rem; justify-content:center; flex-wrap:wrap; position:relative;">
+    <button class="btn-primary" style="font-size:1.05rem; padding:1rem 2.25rem;">
+      ✦ Get started — it's free
+    </button>
+    <button class="btn-ghost" style="font-size:1.05rem; padding:1rem 2.25rem;">
+      Book a demo
+    </button>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-brand">
+    <a class="logo" href="#" style="margin-bottom:0">
+      <div class="logo-icon">◈</div>
+      Chronos
+    </a>
+    <p>AI-assisted scheduling for people who value their time.</p>
+  </div>
+  <div class="footer-col">
+    <h4>Product</h4>
+    <ul>
+      <li><a href="#">Features</a></li>
+      <li><a href="#">Integrations</a></li>
+      <li><a href="#">Pricing</a></li>
+      <li><a href="#">Changelog</a></li>
+    </ul>
+  </div>
+  <div class="footer-col">
+    <h4>Company</h4>
+    <ul>
+      <li><a href="#">About</a></li>
+      <li><a href="#">Blog</a></li>
+      <li><a href="#">Careers</a></li>
+      <li><a href="#">Press</a></li>
+    </ul>
+  </div>
+  <div class="footer-col">
+    <h4>Support</h4>
+    <ul>
+      <li><a href="#">Help center</a></li>
+      <li><a href="#">Privacy</a></li>
+      <li><a href="#">Terms</a></li>
+      <li><a href="#">Contact</a></li>
+    </ul>
+  </div>
+</footer>
+<div class="footer-bottom">© 2026 Chronos. All rights reserved.</div>
+
+<script>
+  // ── CALENDAR ──
+  const events = [5, 12, 15, 17, 22, 28];
+  let today = new Date();
+  let viewing = new Date(today.getFullYear(), today.getMonth(), 1);
+  let selected = today.getDate();
+
+  function renderCalendar() {
+    const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    document.getElementById('calTitle').textContent = months[viewing.getMonth()] + ' ' + viewing.getFullYear();
+
+    const daysContainer = document.getElementById('calDays');
+    daysContainer.innerHTML = '';
+
+    const firstDay = new Date(viewing.getFullYear(), viewing.getMonth(), 1).getDay();
+    const daysInMonth = new Date(viewing.getFullYear(), viewing.getMonth() + 1, 0).getDate();
+    const prevDays = new Date(viewing.getFullYear(), viewing.getMonth(), 0).getDate();
+
+    for (let i = firstDay - 1; i >= 0; i--) {
+      const d = document.createElement('div');
+      d.className = 'cal-day inactive';
+      d.textContent = prevDays - i;
+      daysContainer.appendChild(d);
+    }
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const div = document.createElement('div');
+      div.className = 'cal-day';
+      div.textContent = d;
+      if (d === today.getDate() && viewing.getMonth() === today.getMonth()) div.classList.add('today');
+      if (d === selected && viewing.getMonth() === today.getMonth()) div.classList.add('active-day');
+      if (events.includes(d)) div.classList.add('has-event');
+      div.addEventListener('click', function() {
+        document.querySelectorAll('.cal-day.active-day').forEach(x => x.classList.remove('active-day'));
+        div.classList.add('active-day');
+        selected = d;
+      });
+      daysContainer.appendChild(div);
+    }
+  }
+
+  document.getElementById('prevMonth').addEventListener('click', () => {
+    viewing = new Date(viewing.getFullYear(), viewing.getMonth() - 1, 1);
+    renderCalendar();
+  });
+  document.getElementById('nextMonth').addEventListener('click', () => {
+    viewing = new Date(viewing.getFullYear(), viewing.getMonth() + 1, 1);
+    renderCalendar();
+  });
+
+  renderCalendar();
+
+  // ── AI CHAT DEMO ──
+  const replies = {
+    'Schedule a team meeting': 'I found 3 open slots for a team meeting this week. How about Wednesday at 2pm or Thursday at 10am? I can send calendar invites to your team automatically.',
+    'Block focus time': 'Based on your schedule patterns, your peak focus hours are 9–11am. Want me to block Monday and Wednesday mornings as deep work time?',
+    'Find free slots this week': 'You have 4 open slots this week: Tue 2–4pm, Wed 9–11am, Thu 1–3pm, and Fri 10am–12pm. Which works best for you?',
+  };
+
+  function addMessage(text, isUser) {
+    const msgs = document.getElementById('chatMessages');
+    const div = document.createElement('div');
+    div.className = 'chat-msg' + (isUser ? ' user' : '');
+    const avClass = isUser ? 'msg-avatar user-avatar' : 'msg-avatar ai-avatar';
+    const avText = isUser ? 'Me' : 'AI';
+    div.innerHTML = `<div class="${avClass}">${avText}</div><div class="msg-bubble${isUser?' user-bubble':''}">${text}</div>`;
+    msgs.appendChild(div);
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+
+  function sendDemo(text) {
+    addMessage(text, true);
+    setTimeout(() => {
+      const reply = replies[text] || "I'll help you with that! Let me check your calendar for the best options.";
+      addMessage(reply, false);
+    }, 800);
+  }
+
+  function handleAiMsg() {
+    const input = document.getElementById('aiInput');
+    const val = input.value.trim();
+    if (!val) return;
+    addMessage(val, true);
+    input.value = '';
+    setTimeout(() => {
+      addMessage("Got it! I'm checking your calendar and looking for the best time slots for that. I'll suggest a few options in a moment.", false);
+    }, 900);
+  }
+
+  // ── SCROLL ANIMATIONS ──
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(e => { if (e.isIntersecting) e.target.style.animation = 'fadeUp 0.5s ease both'; });
+  }, { threshold: 0.1 });
+
+  document.querySelectorAll('.feature-card, .how-step, .price-card, .stat').forEach(el => observer.observe(el));
+</script>
+</body>
+</html>
